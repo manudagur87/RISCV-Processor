@@ -1,0 +1,144 @@
+`timescale 1ns / 1ps
+/*
+----------------------------------------------------------------------------------
+-- Company: NUS	
+-- Engineer: (c) Rajesh Panicker  
+-- 
+-- Create Date: 09/22/2020 06:49:10 PM
+-- Module Name: Decoder
+-- Project Name: CG3207 Project
+-- Target Devices: Nexys 4 / Basys 3
+-- Tool Versions: Vivado 2019.2
+-- Description: RISC-V Processor Decoder Module
+-- 
+-- Dependencies: NIL
+-- 
+-- Revision:
+-- Revision 0.01 - File Created
+-- Additional Comments: Interface and implementation can be modified.
+-- 
+----------------------------------------------------------------------------------
+
+----------------------------------------------------------------------------------
+--	License terms :
+--	You are free to use this code as long as you
+--		(i) DO NOT post it on any public repository;
+--		(ii) use it only for educational purposes;
+--		(iii) accept the responsibility to ensure that your implementation does not violate anyone's intellectual property.
+--		(iv) accept that the program is provided "as is" without warranty of any kind or assurance regarding its suitability for any particular purpose;
+--		(v) send an email to rajesh<dot>panicker<at>ieee.org briefly mentioning its use (except when used for the course CG3207 at the National University of Singapore);
+--		(vi) retain this notice in this file as well as any files derived from this.
+----------------------------------------------------------------------------------
+*/
+
+module Decoder(
+    input [6:0] Opcode ,
+    input [2:0] Funct3 ,
+    input [6:0] Funct7 ,
+    output [1:0] PCS,		// 00 for non-control, 01 for conditional branch, 10 for jal, 11 for jalr
+    output RegWrite,		// Asserted only by instructions which write to register file (load, auipc, lui, DPImm, DPReg);
+    output MemWrite,		// Asserted only by store (sw)
+    output MemtoReg,		// Asserted only by load (lw)
+    output [1:0] ALUSrcA, 	// Needed for lui, auipic. Refer to the microarchitecture for its use. Uncomment wire and port map in RV.v as well
+    output [1:0] ALUSrcB,		// Asserted by all instructions which use an immediate (load, store, lui, auipc, DPImm). Needs to be expanded to a 2-bit signal to support link functionality for jal, jalr. Change wire width in RV.v as well
+    output reg [2:0] ImmSrc, 	// 000 for U, 010 for UJ, 011 for I, 110 for S, 111 for SB.
+    output reg [3:0] ALUControl,	// 0000 for add, 0001 for sub, 1110 for and, 1100 for or, 0010 for sll, 1010 for srl, 1011 for sra, 0001 for branch, 0000 for all others.
+    					// Note that the most significant 3 bits are Funct3 for all DP instrns. LSB is the same as Funct[5] for DPReg type and DPImm_shifts. For other DPImms, Funct[5] is 0.
+    					// It is the same as sub for branches, and add for all others not mentioned in the line above.
+    output reg [1:0] MCycleOp,
+    output reg Start
+    //output reg Res2
+    ); 
+// Change wire to reg if assigned inside a procedural (always) block. However, where it is easy enough, use assign instead of always.
+// A 2-1 multiplexing can be done easily using an assign with a ternary operator
+// For multiplexing with number of inputs > 2, a case construct within an always block is a natural fit. DO NOT to use nested ternary assignment operator as it hampers the readability of your code.
+    localparam OP_RTYPE  = 7'b0110011;
+    localparam OP_ITYPE  = 7'b0010011;
+    localparam OP_LOAD   = 7'b0000011;
+    localparam OP_STORE  = 7'b0100011;
+    localparam OP_BRANCH = 7'b1100011;
+    localparam OP_JAL    = 7'b1101111;
+    localparam OP_JALR   = 7'b1100111;
+    localparam OP_LUI    = 7'b0110111;
+    localparam OP_AUIPC  = 7'b0010111;
+
+    localparam FUNCT3_SL     = 3'b001;
+    localparam FUNCT3_SR     = 3'b101;
+    localparam FUNCT3_MUL    = 3'b000;
+    localparam FUNCT3_DIV    = 3'b100;
+    localparam FUNCT3_DIVu   = 3'b101;
+    localparam FUNCT3_REM    = 3'b110;
+    localparam FUNCT3_REMU   = 3'b111;
+    localparam FUNCT7_SRA    = 7'b0100000;
+    localparam FUNCT7_SRL    = 7'b0000000;
+    localparam FUNCT7_MTYPE  = 7'b0000001;
+    
+    assign RegWrite = (Opcode == OP_RTYPE) || (Opcode == OP_ITYPE) || (Opcode == OP_LUI) || (Opcode == OP_AUIPC) || (Opcode == OP_LOAD) || (Opcode == OP_JAL) || (Opcode == OP_JALR);
+    assign MemWrite = (Opcode == OP_STORE);
+    assign MemtoReg = (Opcode == OP_LOAD);
+    assign PCS[0] = (Opcode == OP_BRANCH) || (Opcode == OP_JALR);
+    assign PCS[1] = (Opcode == OP_JALR) || (Opcode == OP_JAL);
+    assign ALUSrcB[0] = (Opcode == OP_LOAD) || (Opcode == OP_STORE) || (Opcode == OP_LUI) || (Opcode == OP_AUIPC) || (Opcode == OP_ITYPE) || (Opcode == OP_JAL) || (Opcode == OP_JALR);
+    assign ALUSrcB[1] = (Opcode == OP_LOAD) || (Opcode == OP_STORE) || (Opcode == OP_LUI) || (Opcode == OP_AUIPC) || (Opcode == OP_ITYPE);
+    assign ALUSrcA[0] = (Opcode == OP_JALR) || (Opcode == OP_LUI) || (Opcode == OP_AUIPC) || (Opcode == OP_JAL);
+    assign ALUSrcA[1] = (Opcode == OP_JALR) || (Opcode == OP_AUIPC) || (Opcode == OP_JAL);
+    	// todo: Implement Decoder here
+	always @ (*) begin
+        ImmSrc = 3'bXXX;
+        ALUControl = 4'bXXXX;
+        Start = 1'b0;
+        MCycleOp = 2'bXX;
+
+        case(Opcode)
+        OP_RTYPE: begin
+            ImmSrc = 3'bXXX;
+            ALUControl = {Funct3, Funct7[5]};
+            MCycleOp = {
+                !(Funct3 == FUNCT3_MUL),
+                (Funct3 == FUNCT3_DIVu)
+            };
+            Start = (Funct7 == FUNCT7_MTYPE);
+            //Res2 = 
+        end
+        OP_ITYPE: begin
+            ImmSrc = 3'b011; //I
+            ALUControl = {
+                Funct3,
+                (Funct3 == 3'b101) ? Funct7[5] : 1'b0
+            };
+        end
+        OP_LOAD: begin
+            ImmSrc = 3'b011; //I
+            ALUControl = 4'b0000; //add
+        end
+        OP_STORE: begin
+            ImmSrc = 3'b110; //S
+            ALUControl = 4'b0000; //add
+        end
+        OP_BRANCH: begin
+            ImmSrc = 3'b111; //B
+            ALUControl = 4'b0001; //sub
+        end
+        OP_JAL: begin
+            ImmSrc = 3'b010; //J
+            ALUControl = 4'b0000; //add
+        end
+        OP_JALR: begin
+            ImmSrc = 3'b011; //I
+            ALUControl = 4'b0000; //add
+        end
+        OP_AUIPC: begin
+            ImmSrc = 3'b000; //U
+            ALUControl = 4'b0000; //add
+        end
+        OP_LUI: begin
+            ImmSrc = 3'b000; //U
+            ALUControl = 4'b0000; //add
+        end
+        endcase
+    end
+	    
+endmodule
+
+
+
