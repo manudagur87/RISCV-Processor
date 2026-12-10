@@ -87,8 +87,9 @@ module RV #(
     wire [1:0] ALUSrcAD ;
     wire [1:0] ALUSrcBD ;
     wire [3:0] ALUControlD ;
-    wire [1:0] MCycleOpD;
+    wire [2:0] MCycleOpD;
     wire StartD;
+    wire Res2D;
  
     // PC_Logic signals
     //wire [1:0] PCS //comes from the Decoder
@@ -135,8 +136,9 @@ module RV #(
     reg [1:0] ALUSrcBE;
     reg [1:0] PCSE;
     reg [2:0] Funct3E;
-    reg [1:0] MCycleOpE;
+    reg [2:0] MCycleOpE;
     reg StartE;
+    reg Res2E;
     reg PrTakenE;
     reg [31:0] RD1E;
     reg [31:0] RD2E;
@@ -204,7 +206,7 @@ module RV #(
  
         RegWriteE = 0; MemtoRegE = 0; MemWriteE = 0;
         ALUControlE = 0; ALUSrcAE = 0; ALUSrcBE = 0;
-        PCSE = 0; Funct3E = 0; MCycleOpE = 0; StartE = 0; PrTakenE = 0;
+        PCSE = 0; Funct3E = 0; MCycleOpE = 0; StartE = 0; Res2E = 0; PrTakenE = 0;
         RD1E = 0; RD2E = 0; ExtImmE = 0; PCE = 0;
         rdE = 0; rs1E = 0; rs2E = 0;
  
@@ -270,6 +272,7 @@ module RV #(
             rdE         <= rdE;
             rs1E        <= rs1E;
             rs2E        <= rs2E;
+            Res2E       <= Res2E;
  
         end else begin
             ALUControlE <= ALUControlD;
@@ -290,6 +293,7 @@ module RV #(
             rdE         <= rdD;
             rs1E        <= rs1D;
             rs2E        <= rs2D;
+            Res2E       <= Res2D;
         end
     end
  
@@ -303,7 +307,9 @@ module RV #(
             MemtoRegM   <= MemtoRegE;
             MemWriteM   <= MemWriteE;
         end
-        if(StartE)
+        if(Res2E)
+            ALUResultM  <= Result2;
+        else if(StartE)
             ALUResultM  <= Result1;
         else
             ALUResultM <= ALUResultE;
@@ -528,7 +534,8 @@ module RV #(
                     ImmSrc,
                     ALUControlD,
                     MCycleOpD,
-                    StartD
+                    StartD,
+                    Res2D
                 );
                 
     // Instantiate PC_Logic

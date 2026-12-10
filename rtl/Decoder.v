@@ -45,9 +45,9 @@ module Decoder(
     output reg [3:0] ALUControl,	// 0000 for add, 0001 for sub, 1110 for and, 1100 for or, 0010 for sll, 1010 for srl, 1011 for sra, 0001 for branch, 0000 for all others.
     					// Note that the most significant 3 bits are Funct3 for all DP instrns. LSB is the same as Funct[5] for DPReg type and DPImm_shifts. For other DPImms, Funct[5] is 0.
     					// It is the same as sub for branches, and add for all others not mentioned in the line above.
-    output reg [1:0] MCycleOp,
-    output reg Start
-    //output reg Res2
+    output reg [2:0] MCycleOp,
+    output reg Start,
+    output reg Res2
     ); 
 // Change wire to reg if assigned inside a procedural (always) block. However, where it is easy enough, use assign instead of always.
 // A 2-1 multiplexing can be done easily using an assign with a ternary operator
@@ -65,10 +65,13 @@ module Decoder(
     localparam FUNCT3_SL     = 3'b001;
     localparam FUNCT3_SR     = 3'b101;
     localparam FUNCT3_MUL    = 3'b000;
+    // localparam FUNCT3_MULH   = 3'b001;
+    // localparam FUNCT3_MULHSU = 3'b010;
+    // localparam FUNCT3_MULHU  = 3'b011;
     localparam FUNCT3_DIV    = 3'b100;
     localparam FUNCT3_DIVu   = 3'b101;
-    localparam FUNCT3_REM    = 3'b110;
-    localparam FUNCT3_REMU   = 3'b111;
+    // localparam FUNCT3_REM    = 3'b110;
+    // localparam FUNCT3_REMU   = 3'b111;
     localparam FUNCT7_SRA    = 7'b0100000;
     localparam FUNCT7_SRL    = 7'b0000000;
     localparam FUNCT7_MTYPE  = 7'b0000001;
@@ -87,18 +90,21 @@ module Decoder(
         ImmSrc = 3'bXXX;
         ALUControl = 4'bXXXX;
         Start = 1'b0;
-        MCycleOp = 2'bXX;
+        Res2 = 1'b0;
+        MCycleOp = 3'bXXX;
 
         case(Opcode)
         OP_RTYPE: begin
             ImmSrc = 3'bXXX;
             ALUControl = {Funct3, Funct7[5]};
             MCycleOp = {
-                !(Funct3 == FUNCT3_MUL),
-                (Funct3 == FUNCT3_DIVu)
+                (Funct3 == 3'b010),
+                Funct3[2],
+                Funct3[0] & (Funct3[2] | Funct3[1])
             };
             Start = (Funct7 == FUNCT7_MTYPE);
-            //Res2 = 
+            Res2 = Start && 
+            ~(Funct3 == FUNCT3_MUL || Funct3 == FUNCT3_DIV || Funct3 == FUNCT3_DIVu);
         end
         OP_ITYPE: begin
             ImmSrc = 3'b011; //I
