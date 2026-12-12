@@ -1,6 +1,6 @@
 # 5-Stage Pipelined RISC-V Processor on FPGA
 
-A 5-stage pipelined RISC-V (RV32I + multiply/divide) processor written in Verilog, running at **100 MHz** on a Digilent **Nexys 4** (Artix-7 XC7A100T).
+A 5-stage pipelined RISC-V (RV32IM) processor written in Verilog, running at **100 MHz** on a Digilent **Nexys 4** (Artix-7 XC7A100T).
 
 The demo program is a **Sudoku solver** written in RISC-V assembly. It takes puzzles over UART, draws the board on the PmodOLEDrgb, and reports solve time measured with a hardware cycle counter. It was chosen because a backtracking solver is almost entirely branches, which makes the branch predictor's effect easy to see.
 
